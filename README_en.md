@@ -2,13 +2,22 @@
 
 [中文](./README.md)
 
-**A lightweight, self-hostable, China-friendly web client for Clawdbot.**  
-No new channels required — it connects directly to the Gateway WebSocket for reliable chat.
+<p align="center">
+  <img src="./assets/banner.svg" alt="Clawdbot WebChat Lite" width="800" />
+</p>
 
-## Why this exists
-- **Minimal**: focus on chat + sessions only
-- **Self-hosted**: run locally or on a domestic server
-- **Multi-device sync**: powered by Gateway sessions
+**A lightweight, self-hostable, China-friendly web client for Clawdbot.**  
+No new channels. Just reliable chat.
+
+---
+
+## First‑principles design
+- **Chat is the product** — everything else is optional.
+- **Direct connection** — talk to Gateway WS, remove middle layers.
+- **Minimum maintenance** — no new channel, no core patches.
+- **China‑friendly deploy** — self-hosted, proxy-ready, network‑controllable.
+
+---
 
 ## Highlights
 - Connect to Gateway (URL + token/password)
@@ -17,6 +26,8 @@ No new channels required — it connects directly to the Gateway WebSocket for r
 - Real-time WS notifications
 - Auth presets (saved locally)
 
+---
+
 ## Quick start
 ```bash
 cd clawdbot-webchat-lite
@@ -24,13 +35,19 @@ npm install
 npm run dev
 ```
 
+---
+
 ## Notes
 - This client connects directly to the Gateway WebSocket.
 - If your Gateway requires auth via headers, use a reverse proxy to inject headers or include a token in the WS URL query.
 
+---
+
 ## Who is it for
-- Clawdbot users in **restricted/slow networks**
-- Developers who want a **tiny open-source client**
+- Clawdbot users in restricted or slow networks
+- Developers who want a tiny open-source client
+
+---
 
 ## Roadmap
 - PWA (offline cache / installable)
@@ -38,4 +55,5 @@ npm run dev
 - Multi-Gateway switch
 
 ---
+
 If you like this project, please star it and open PRs.
