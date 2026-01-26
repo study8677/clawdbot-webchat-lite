@@ -1,42 +1,128 @@
+:root {
+  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+  color: #111;
+  background-color: #f6f7fb;
+}
+
 #root {
-  max-width: 1280px;
+  max-width: 960px;
   margin: 0 auto;
-  padding: 2rem;
-  text-align: center;
+  padding: 24px;
 }
 
-.logo {
-  height: 6em;
-  padding: 1.5em;
-  will-change: filter;
-  transition: filter 300ms;
-}
-.logo:hover {
-  filter: drop-shadow(0 0 2em #646cffaa);
-}
-.logo.react:hover {
-  filter: drop-shadow(0 0 2em #61dafbaa);
+.app {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
-@keyframes logo-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+.header h1 {
+  margin: 0;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  a:nth-of-type(2) .logo {
-    animation: logo-spin infinite 20s linear;
-  }
+.panel {
+  background: #fff;
+  border: 1px solid #e6e8ef;
+  border-radius: 10px;
+  padding: 16px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
 }
 
-.card {
-  padding: 2em;
+.row {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 10px;
 }
 
-.read-the-docs {
-  color: #888;
+.row input {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid #d5d8e1;
+}
+
+.actions {
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+}
+
+.actions button,
+.composer button {
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid #cfd3e0;
+  background: #111;
+  color: #fff;
+  cursor: pointer;
+}
+
+.actions button:disabled,
+.composer button:disabled {
+  background: #999;
+  cursor: not-allowed;
+}
+
+.note {
+  font-size: 12px;
+  color: #666;
+}
+
+.chat {
+  background: #fff;
+  border: 1px solid #e6e8ef;
+  border-radius: 10px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.messages {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 420px;
+  overflow: auto;
+}
+
+.msg {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #e5e7f0;
+  background: #f9fafc;
+}
+
+.msg.user {
+  background: #e8f1ff;
+  border-color: #cddfff;
+}
+
+.role {
+  font-size: 12px;
+  color: #666;
+}
+
+.text {
+  margin-top: 4px;
+  white-space: pre-wrap;
+}
+
+.composer {
+  display: flex;
+  gap: 10px;
+}
+
+.composer input {
+  flex: 1;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid #d5d8e1;
+}
+
+.log pre {
+  font-size: 12px;
+  color: #333;
+  white-space: pre-wrap;
 }

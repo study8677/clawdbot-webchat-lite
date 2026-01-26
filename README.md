@@ -13,8 +13,19 @@ A lightweight, self-hostable web client that connects directly to the Clawdbot G
 ## Scope
 This project is **front-end only** (no separate backend). It talks to the Gateway WebSocket using `chat.history`, `chat.send`, and `chat.inject`.
 
+## Setup
+```bash
+cd clawdbot-webchat-lite
+npm install
+npm run dev
+```
+
+## Notes
+- This client connects directly to the Gateway WebSocket and calls `chat.history` / `chat.send`.
+- If your Gateway requires auth via headers, use a reverse proxy to inject headers or
+  include a token in the WS URL query.
+
 ## Next steps
-- Define WS client API shape
-- Pick UI stack (React/Vite or Vue/Vite)
-- Build basic chat UI
-- Add PWA support (optional)
+- Add session list (`sessions.list`)
+- Add auth presets (token/password)
+- PWA support (optional)
