@@ -36,7 +36,14 @@
   margin-bottom: 10px;
 }
 
-.row input {
+.row-inline {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.row input,
+.row select {
   width: 100%;
   padding: 8px 10px;
   border-radius: 6px;
@@ -44,12 +51,13 @@
 }
 
 .actions {
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: repeat(4, 1fr);
   gap: 10px;
 }
 
 .actions button,
-.composer button {
+.composer button,
+.session {
   padding: 8px 12px;
   border-radius: 6px;
   border: 1px solid #cfd3e0;
@@ -67,6 +75,33 @@
 .note {
   font-size: 12px;
   color: #666;
+}
+
+.sessions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.session {
+  background: #f9fafc;
+  color: #111;
+  text-align: left;
+}
+
+.session-key {
+  font-weight: 600;
+}
+
+.session-label {
+  font-size: 12px;
+  color: #666;
+  margin-top: 4px;
+}
+
+.muted {
+  color: #888;
+  font-size: 13px;
 }
 
 .chat {
