@@ -2,31 +2,40 @@
 
 [English](./README_en.md)
 
-一个轻量、可自部署的 Web 客户端，直接连接 Clawdbot Gateway WebSocket。
+**一个轻量、可自部署、国内可用的 Clawdbot 聊天客户端。**  
+无需新建频道，直接连接 Gateway WebSocket，就能在浏览器里稳定对话。
 
-## 目标（MVP）
+## 为什么做这个？
+- **极简**：只做对话与会话管理
+- **可自部署**：本地/国内服务器都可跑
+- **多端同步**：依赖 Gateway 会话模型，天然同步
+
+## 功能亮点
 - 连接 Gateway（URL + token/password）
-- 会话列表
-- 消息历史
-- 发送消息
-- 实时更新
-- 多端同步（依赖 Gateway）
+- 会话列表（sessions.list）
+- 消息历史与发送（chat.history / chat.send）
+- 实时推送（WS 通知）
+- 认证预设（本地保存）
 
-## 范围
-本项目 **仅前端**（不含独立后端），通过 `chat.history` / `chat.send` / `chat.inject` 与 Gateway 交互。
-
-## 使用
+## 快速开始
 ```bash
 cd clawdbot-webchat-lite
 npm install
 npm run dev
 ```
 
-## 说明
+## 使用说明
 - 客户端直接连接 Gateway WebSocket。
-- 若 Gateway 需要 header 认证，可用反向代理注入 header，或在 WS URL 中携带 token 参数。
+- 若 Gateway 需要 header 认证，可用反向代理注入 header，或在 WS URL 中携带 token。
 
-## 下一步
-- 增加会话列表（`sessions.list`）
-- 增加认证预设（token/password）
-- PWA 支持（可选）
+## 适合谁用
+- 想要**更友好国内网络环境**的 Clawdbot 用户
+- 想要**轻量开源客户端**的开发者
+
+## 路线图
+- PWA（离线缓存/桌面安装）
+- 会话搜索与收藏
+- 多 Gateway 切换
+
+---
+如果你喜欢这个项目，欢迎 Star / PR。

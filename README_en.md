@@ -2,20 +2,22 @@
 
 [中文](./README.md)
 
-A lightweight, self-hostable web client that connects directly to the Clawdbot Gateway WebSocket.
+**A lightweight, self-hostable, China-friendly web client for Clawdbot.**  
+No new channels required — it connects directly to the Gateway WebSocket for reliable chat.
 
-## Goals (MVP)
+## Why this exists
+- **Minimal**: focus on chat + sessions only
+- **Self-hosted**: run locally or on a domestic server
+- **Multi-device sync**: powered by Gateway sessions
+
+## Highlights
 - Connect to Gateway (URL + token/password)
-- Session list
-- Message history
-- Send message
-- Real-time updates
-- Multi-device sync via Gateway
+- Session list (`sessions.list`)
+- Message history & send (`chat.history` / `chat.send`)
+- Real-time WS notifications
+- Auth presets (saved locally)
 
-## Scope
-This project is **front-end only** (no separate backend). It talks to the Gateway WebSocket using `chat.history`, `chat.send`, and `chat.inject`.
-
-## Setup
+## Quick start
 ```bash
 cd clawdbot-webchat-lite
 npm install
@@ -23,10 +25,17 @@ npm run dev
 ```
 
 ## Notes
-- This client connects directly to the Gateway WebSocket and calls `chat.history` / `chat.send`.
+- This client connects directly to the Gateway WebSocket.
 - If your Gateway requires auth via headers, use a reverse proxy to inject headers or include a token in the WS URL query.
 
-## Next steps
-- Add session list (`sessions.list`)
-- Add auth presets (token/password)
-- PWA support (optional)
+## Who is it for
+- Clawdbot users in **restricted/slow networks**
+- Developers who want a **tiny open-source client**
+
+## Roadmap
+- PWA (offline cache / installable)
+- Session search & pin
+- Multi-Gateway switch
+
+---
+If you like this project, please star it and open PRs.
