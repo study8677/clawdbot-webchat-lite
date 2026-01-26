@@ -22,7 +22,14 @@ type Preset = {
   password?: string;
 };
 
+type ChatNotification = {
+  sessionKey?: string;
+  message?: Message;
+  text?: string;
+};
+
 const PRESET_KEY = "clawdbot.webchat.presets";
+const PIN_KEY = "clawdbot.webchat.pins";
 
 function buildWsUrl(base: string, token?: string) {
   if (!token) return base;
@@ -45,6 +52,20 @@ function savePresets(presets: Preset[]) {
   localStorage.setItem(PRESET_KEY, JSON.stringify(presets));
 }
 
+function loadPins(): string[] {
+  try {
+    const raw = localStorage.getItem(PIN_KEY);
+    if (!raw) return [];
+    return JSON.parse(raw) as string[];
+  } catch {
+    return [];
+  }
+}
+
+function savePins(pins: string[]) {
+  localStorage.setItem(PIN_KEY, JSON.stringify(pins));
+}
+
 export default function App() {
   const client = useMemo(() => new WsRpcClient(), []);
   const [gatewayUrl, setGatewayUrl] = useState("ws://127.0.0.1:18789/ws");
@@ -55,20 +76,55 @@ export default function App() {
   const [selectedPresetId, setSelectedPresetId] = useState<string>("");
   const [sessionKey, setSessionKey] = useState("main");
   const [sessions, setSessions] = useState<SessionItem[]>([]);
+  const [pinned, setPinned] = useState<string[]>(() => loadPins());
+  const [sessionFilter, setSessionFilter] = useState("");
   const [connected, setConnected] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
+  const [lastError, setLastError] = useState<string>("");
   const [log, setLog] = useState<string[]>([]);
 
   useEffect(() => {
     const unsub = client.onMessage((msg: RpcNotification) => {
-      setLog((prev) => [JSON.stringify(msg), ...prev].slice(0, 50));
+      const payload = msg.params as ChatNotification | undefined;
+      const method = msg.method || "";
+
+      if (payload?.sessionKey && payload.sessionKey === sessionKey) {
+        if (payload.message) {
+          setMessages((prev) => [...prev, payload.message!]);
+        } else if (payload.text) {
+          setMessages((prev) => [...prev, { role: "assistant", text: payload.text }]);
+        }
+      }
+
+      if (method.toLowerCase().includes("chat")) {
+        setLog((prev) => [JSON.stringify(msg), ...prev].slice(0, 50));
+      }
     });
-    return () => unsub();
-  }, [client]);
+
+    const unsubStatus = client.onStatus((state) => {
+      if (state === "open") {
+        setConnected(true);
+        setLastError("");
+      }
+      if (state === "close") {
+        setConnected(false);
+        setLastError("Disconnected from Gateway");
+      }
+      if (state === "error") {
+        setLastError("WebSocket error");
+      }
+    });
+
+    return () => {
+      unsub();
+      unsubStatus();
+    };
+  }, [client, sessionKey]);
 
   const connect = () => {
     const url = buildWsUrl(gatewayUrl, token || undefined);
+    setLastError("");
     client.connect(url);
     const interval = window.setInterval(() => {
       setConnected(client.isOpen());
@@ -79,6 +135,7 @@ export default function App() {
   const disconnect = () => {
     client.disconnect();
     setConnected(false);
+    setLastError("");
   };
 
   const loadSessions = async () => {
@@ -87,6 +144,7 @@ export default function App() {
       const items = (res.result as { sessions?: Array<{ key: string; label?: string }> })?.sessions ?? [];
       setSessions(items.map((s) => ({ key: s.key, label: s.label })));
     } catch (err) {
+      setLastError(`Sessions error: ${String(err)}`);
       setLog((prev) => [`sessions error: ${String(err)}`, ...prev].slice(0, 50));
     }
   };
@@ -97,6 +155,7 @@ export default function App() {
       const items = (res.result as { messages?: Message[] })?.messages ?? [];
       setMessages(items.map((m) => ({ ...m, raw: m })));
     } catch (err) {
+      setLastError(`History error: ${String(err)}`);
       setLog((prev) => [`history error: ${String(err)}`, ...prev].slice(0, 50));
     }
   };
@@ -132,6 +191,14 @@ export default function App() {
     if (selectedPresetId === id) setSelectedPresetId("");
   };
 
+  const togglePin = (key: string) => {
+    const next = pinned.includes(key)
+      ? pinned.filter((k) => k !== key)
+      : [key, ...pinned];
+    setPinned(next);
+    savePins(next);
+  };
+
   const send = async () => {
     if (!input.trim()) return;
     const text = input.trim();
@@ -142,9 +209,15 @@ export default function App() {
     try {
       await client.request("chat.send", { sessionKey, text });
     } catch (err) {
+      setLastError(`Send error: ${String(err)}`);
       setLog((prev) => [`send error: ${String(err)}`, ...prev].slice(0, 50));
     }
   };
+
+  useEffect(() => {
+    if (!connected) return;
+    loadHistory();
+  }, [sessionKey]);
 
   return (
     <div className="app">
@@ -220,21 +293,46 @@ export default function App() {
 
       <section className="panel">
         <h2>Sessions</h2>
+        <div className="row">
+          <label>Search</label>
+          <input
+            value={sessionFilter}
+            onChange={(e) => setSessionFilter(e.target.value)}
+            placeholder="Search by key/label"
+          />
+        </div>
         <div className="sessions">
           {sessions.length === 0 ? (
             <div className="muted">No sessions loaded</div>
           ) : (
-            sessions.map((s) => (
-              <button key={s.key} className="session" onClick={() => setSessionKey(s.key)}>
-                <div className="session-key">{s.key}</div>
-                {s.label ? <div className="session-label">{s.label}</div> : null}
-              </button>
-            ))
+            sessions
+              .filter((s) => {
+                if (!sessionFilter.trim()) return true;
+                const q = sessionFilter.toLowerCase();
+                return s.key.toLowerCase().includes(q) || (s.label ?? "").toLowerCase().includes(q);
+              })
+              .sort((a, b) => {
+                const ap = pinned.includes(a.key) ? 0 : 1;
+                const bp = pinned.includes(b.key) ? 0 : 1;
+                return ap - bp;
+              })
+              .map((s) => (
+                <div key={s.key} className={`session ${pinned.includes(s.key) ? "pinned" : ""}`}>
+                  <div className="session-main" onClick={() => setSessionKey(s.key)}>
+                    <div className="session-key">{s.key}</div>
+                    {s.label ? <div className="session-label">{s.label}</div> : null}
+                  </div>
+                  <button className="pin" onClick={() => togglePin(s.key)}>
+                    {pinned.includes(s.key) ? "Unpin" : "Pin"}
+                  </button>
+                </div>
+              ))
           )}
         </div>
       </section>
 
       <section className="chat">
+        {lastError ? <div className="error">{lastError}</div> : null}
         <div className="messages">
           {messages.map((m, idx) => (
             <div key={idx} className={`msg ${m.role || "system"}`}>

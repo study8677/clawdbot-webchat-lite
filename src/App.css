@@ -84,9 +84,28 @@
 }
 
 .session {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 8px;
   background: #f9fafc;
   color: #111;
   text-align: left;
+}
+
+.session.pinned {
+  border-color: #a7c5ff;
+  background: #eef4ff;
+}
+
+.session-main {
+  flex: 1;
+  cursor: pointer;
+}
+
+.pin {
+  background: #fff;
+  color: #111;
 }
 
 .session-key {
@@ -97,6 +116,14 @@
   font-size: 12px;
   color: #666;
   margin-top: 4px;
+}
+
+.error {
+  background: #fff1f2;
+  border: 1px solid #fecdd3;
+  color: #9f1239;
+  padding: 8px 10px;
+  border-radius: 8px;
 }
 
 .muted {

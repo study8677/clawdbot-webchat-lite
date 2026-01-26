@@ -18,6 +18,8 @@ export type RpcNotification<T = unknown> = {
 
 type MessageHandler = (msg: RpcNotification) => void;
 
+type StatusHandler = (state: "open" | "close" | "error", event?: Event) => void;
+
 type Pending = {
   resolve: (value: RpcResponse) => void;
   reject: (reason?: unknown) => void;
@@ -28,10 +30,23 @@ export class WsRpcClient {
   private ws: WebSocket | null = null;
   private pending = new Map<string, Pending>();
   private onMessageHandlers: MessageHandler[] = [];
+  private onStatusHandlers: StatusHandler[] = [];
 
   connect(url: string) {
     this.ws?.close();
     this.ws = new WebSocket(url);
+
+    this.ws.onopen = (event) => {
+      this.onStatusHandlers.forEach((handler) => handler("open", event));
+    };
+
+    this.ws.onclose = (event) => {
+      this.onStatusHandlers.forEach((handler) => handler("close", event));
+    };
+
+    this.ws.onerror = (event) => {
+      this.onStatusHandlers.forEach((handler) => handler("error", event));
+    };
 
     this.ws.onmessage = (event) => {
       let data: unknown;
@@ -73,6 +88,13 @@ export class WsRpcClient {
     this.onMessageHandlers.push(handler);
     return () => {
       this.onMessageHandlers = this.onMessageHandlers.filter((h) => h !== handler);
+    };
+  }
+
+  onStatus(handler: StatusHandler) {
+    this.onStatusHandlers.push(handler);
+    return () => {
+      this.onStatusHandlers = this.onStatusHandlers.filter((h) => h !== handler);
     };
   }
 
