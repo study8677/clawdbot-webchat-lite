@@ -1,17 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import "./App.css";
-import { WsRpcClient, RpcNotification } from "./api/wsClient";
+import { filterSessions, type SessionItem } from "./filterSessions";
+import { WsRpcClient, type RpcNotification } from "./api/wsClient";
 
 type Message = {
   id?: string;
   role?: string;
   text?: string;
   raw?: unknown;
-};
-
-type SessionItem = {
-  key: string;
-  label?: string;
 };
 
 type Preset = {
@@ -219,6 +215,8 @@ export default function App() {
     loadHistory();
   }, [sessionKey]);
 
+  const { visible, emptyMessage } = filterSessions(sessions, sessionFilter, pinned);
+
   return (
     <div className="app">
       <header className="header">
@@ -302,31 +300,20 @@ export default function App() {
           />
         </div>
         <div className="sessions">
-          {sessions.length === 0 ? (
-            <div className="muted">No sessions loaded</div>
+          {emptyMessage ? (
+            <div className="muted">{emptyMessage}</div>
           ) : (
-            sessions
-              .filter((s) => {
-                if (!sessionFilter.trim()) return true;
-                const q = sessionFilter.toLowerCase();
-                return s.key.toLowerCase().includes(q) || (s.label ?? "").toLowerCase().includes(q);
-              })
-              .sort((a, b) => {
-                const ap = pinned.includes(a.key) ? 0 : 1;
-                const bp = pinned.includes(b.key) ? 0 : 1;
-                return ap - bp;
-              })
-              .map((s) => (
-                <div key={s.key} className={`session ${pinned.includes(s.key) ? "pinned" : ""}`}>
-                  <div className="session-main" onClick={() => setSessionKey(s.key)}>
-                    <div className="session-key">{s.key}</div>
-                    {s.label ? <div className="session-label">{s.label}</div> : null}
-                  </div>
-                  <button className="pin" onClick={() => togglePin(s.key)}>
-                    {pinned.includes(s.key) ? "Unpin" : "Pin"}
-                  </button>
+            visible.map((s) => (
+              <div key={s.key} className={`session ${pinned.includes(s.key) ? "pinned" : ""}`}>
+                <div className="session-main" onClick={() => setSessionKey(s.key)}>
+                  <div className="session-key">{s.key}</div>
+                  {s.label ? <div className="session-label">{s.label}</div> : null}
                 </div>
-              ))
+                <button className="pin" onClick={() => togglePin(s.key)}>
+                  {pinned.includes(s.key) ? "Unpin" : "Pin"}
+                </button>
+              </div>
+            ))
           )}
         </div>
       </section>
