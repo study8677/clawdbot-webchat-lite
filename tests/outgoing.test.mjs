@@ -52,6 +52,13 @@ async function harness(t) {
   w.clearTimeout = (id) => {
     if (!rpcTimeouts.delete(id)) clearTimeoutOriginal(id);
   };
+  function expireNextRequest() {
+    const next = rpcTimeouts.entries().next();
+    assert.ok(!next.done, "expected a pending timeout");
+    const [id, expire] = next.value;
+    rpcTimeouts.delete(id);
+    expire();
+  }
   function expireRequests() {
     for (const [id, expire] of rpcTimeouts) {
       rpcTimeouts.delete(id);
@@ -81,7 +88,7 @@ async function harness(t) {
   await until(() => button("Connect"));
   button("Connect").click();
   await until(() => button("Send") && !button("Send").disabled);
-  return { doc, button, input, row, change, send, respond, requests, expireRequests };
+  return { doc, button, input, row, change, send, respond, requests, expireRequests, expireNextRequest };
 }
 
 test("shows pending and acknowledged while success keeps the text", async (t) => {
@@ -149,3 +156,49 @@ test("a timed-out send stays unconfirmed and is never automatically retried", as
   assert.match(h.row("possibly delivered").textContent, /Check history before sending again/);
   assert.equal(h.requests.filter((r) => r.method === "chat.send").length, 1);
 });
+
+
+for (const historyFirst of [true, false]) {
+  test(`history refresh and send timeout preserve recovery (${historyFirst ? "history first" : "timeout first"})`, async (t) => {
+    const h = await harness(t);
+    const send = await h.send("original");
+    assert.equal(send.params.sessionKey, "main");
+    await until(() => h.row("original")?.textContent.includes("Pending"));
+    h.change(h.input(), "new draft");
+    await until(() => h.input().value === "new draft");
+
+    h.button("Load History").click();
+    await until(() => h.requests.some((r) => r.method === "chat.history"));
+    const history = h.requests.find((r) => r.method === "chat.history");
+    assert.equal(history.params.sessionKey, "main");
+    const deliverHistory = () => h.respond(history, {
+      ok: true, result: { messages: [{ role: "assistant", text: "history marker" }] },
+    });
+    const waitForHistory = () => until(() => h.row("history marker"));
+    const waitForTimeout = () => until(() => h.row("original")?.textContent.includes("Delivery unconfirmed"));
+
+    if (historyFirst) {
+      deliverHistory();
+      await waitForHistory();
+      assert.match(h.row("original")?.textContent ?? "", /Pending/);
+      h.expireNextRequest();
+      await waitForTimeout();
+    } else {
+      // The send was registered before the history request. Expire only its timer.
+      h.expireNextRequest();
+      await waitForTimeout();
+      deliverHistory();
+      await waitForHistory();
+    }
+
+    assert.match(h.row("original")?.textContent ?? "", /Delivery unconfirmed/);
+    assert.equal(h.input().value, "new draft");
+    const restore = h.row("original").querySelector("button");
+    assert.ok(restore.disabled);
+    h.change(h.input(), "");
+    await until(() => !restore.disabled);
+    restore.click();
+    await until(() => h.input().value === "original");
+    assert.equal(h.requests.filter((r) => r.method === "chat.send").length, 1);
+  });
+}
