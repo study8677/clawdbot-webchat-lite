@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import "./App.css";
-import { WsRpcClient, RpcNotification } from "./api/wsClient";
+import { WsRpcClient, type RpcNotification } from "./api/wsClient";
 
 type Message = {
   id?: string;
@@ -8,6 +8,14 @@ type Message = {
   text?: string;
   raw?: unknown;
 };
+
+type Outgoing = {
+  id: string;
+  sessionKey: string;
+  status: "pending" | "acknowledged" | "unconfirmed";
+};
+
+type ChatRow = { message: Message; outgoing?: Outgoing };
 
 type SessionItem = {
   key: string;
@@ -79,7 +87,7 @@ export default function App() {
   const [pinned, setPinned] = useState<string[]>(() => loadPins());
   const [sessionFilter, setSessionFilter] = useState("");
   const [connected, setConnected] = useState(false);
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<ChatRow[]>([]);
   const [input, setInput] = useState("");
   const [lastError, setLastError] = useState<string>("");
   const [log, setLog] = useState<string[]>([]);
@@ -91,9 +99,9 @@ export default function App() {
 
       if (payload?.sessionKey && payload.sessionKey === sessionKey) {
         if (payload.message) {
-          setMessages((prev) => [...prev, payload.message!]);
+          setMessages((prev) => [...prev, { message: payload.message! }]);
         } else if (payload.text) {
-          setMessages((prev) => [...prev, { role: "assistant", text: payload.text }]);
+          setMessages((prev) => [...prev, { message: { role: "assistant", text: payload.text } }]);
         }
       }
 
@@ -153,7 +161,12 @@ export default function App() {
     try {
       const res = await client.request("chat.history", { sessionKey });
       const items = (res.result as { messages?: Message[] })?.messages ?? [];
-      setMessages(items.map((m) => ({ ...m, raw: m })));
+      setMessages((prev) => [
+        ...items.map((m) => ({ message: { ...m, raw: m } })),
+        // Keep unresolved local sends available even when history is refreshed.
+        ...prev.filter(({ outgoing }) => outgoing &&
+          (outgoing.sessionKey !== sessionKey || outgoing.status !== "acknowledged")),
+      ]);
     } catch (err) {
       setLastError(`History error: ${String(err)}`);
       setLog((prev) => [`history error: ${String(err)}`, ...prev].slice(0, 50));
@@ -204,12 +217,26 @@ export default function App() {
     const text = input.trim();
     setInput("");
 
-    setMessages((prev) => [...prev, { role: "user", text }]);
+    const id = crypto.randomUUID();
+    const outgoing: Outgoing = { id, sessionKey, status: "pending" };
+    setMessages((prev) => [...prev, { message: { role: "user", text }, outgoing }]);
+
+    const settle = (status: Outgoing["status"]) => {
+      setMessages((prev) => prev.map((row) =>
+        row.outgoing?.id === id && row.outgoing.sessionKey === sessionKey
+          ? { ...row, outgoing: { ...row.outgoing, status } }
+          : row));
+    };
 
     try {
-      await client.request("chat.send", { sessionKey, text });
+      const response = await client.request("chat.send", { sessionKey, text });
+      if (response.ok === false || response.error != null) {
+        settle("unconfirmed");
+        return;
+      }
+      settle("acknowledged");
     } catch (err) {
-      setLastError(`Send error: ${String(err)}`);
+      settle("unconfirmed");
       setLog((prev) => [`send error: ${String(err)}`, ...prev].slice(0, 50));
     }
   };
@@ -334,10 +361,30 @@ export default function App() {
       <section className="chat">
         {lastError ? <div className="error">{lastError}</div> : null}
         <div className="messages">
-          {messages.map((m, idx) => (
-            <div key={idx} className={`msg ${m.role || "system"}`}>
+          {messages
+            .filter(({ outgoing }) => !outgoing || outgoing.sessionKey === sessionKey)
+            .map(({ message: m, outgoing }, idx) => (
+            <div key={outgoing?.id ?? idx} className={`msg ${m.role || "system"}`}>
               <div className="role">{m.role ?? "system"}</div>
               <div className="text">{m.text ?? JSON.stringify(m.raw)}</div>
+              {outgoing && (
+                <div className="delivery">
+                  <span role="status">
+                    {outgoing.status === "pending" ? "Pending" :
+                      outgoing.status === "acknowledged" ? "Acknowledged" :
+                      "Delivery unconfirmed. Check history before sending again."}
+                  </span>
+                  {outgoing.status === "unconfirmed" && (
+                    <button
+                      disabled={input !== ""}
+                      onClick={() => setInput((current) => current === "" ? (m.text ?? "") : current)}
+                      title={input !== "" ? "Finish or clear your draft first" : undefined}
+                    >
+                      Restore text
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           ))}
         </div>

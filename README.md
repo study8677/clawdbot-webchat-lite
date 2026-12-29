@@ -24,6 +24,7 @@
 - 会话列表（`sessions.list`）
 - 消息历史与发送（`chat.history` / `chat.send`）
 - 实时 WS 通知
+- 发送消息显示等待确认、已确认或送达情况未确认；可恢复未确认的原文，不会覆盖新草稿。
 - 认证预设（本地保存）
 
 ---
@@ -34,6 +35,8 @@ cd clawdbot-webchat-lite
 npm install
 npm run dev
 ```
+
+使用 Node.js 24 运行 `npm test`，执行构建及使用模拟 WebSocket 的离线界面测试。
 
 ---
 

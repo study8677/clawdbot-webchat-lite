@@ -188,3 +188,18 @@
   color: #333;
   white-space: pre-wrap;
 }
+
+.delivery {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  color: #444;
+  font-size: 12px;
+}
+
+.delivery button {
+  font: inherit;
+  padding: 4px 8px;
+}
