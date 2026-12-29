@@ -24,6 +24,7 @@ No new channels. Just reliable chat.
 - Session list (`sessions.list`)
 - Message history & send (`chat.history` / `chat.send`)
 - Real-time WS notifications
+- Outgoing messages show pending, acknowledged or unconfirmed delivery; restore unconfirmed text without replacing a new draft.
 - Auth presets (saved locally)
 
 ---
@@ -34,6 +35,8 @@ cd clawdbot-webchat-lite
 npm install
 npm run dev
 ```
+
+Run `npm test` (Node.js 24) for the build and offline UI tests with a mocked WebSocket.
 
 ---
 
