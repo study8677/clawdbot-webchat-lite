@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import "./App.css";
-import { WsRpcClient, RpcNotification } from "./api/wsClient";
+import { WsRpcClient, type RpcNotification } from "./api/wsClient";
 
 type Message = {
   id?: string;
@@ -64,6 +64,14 @@ function loadPins(): string[] {
 
 function savePins(pins: string[]) {
   localStorage.setItem(PIN_KEY, JSON.stringify(pins));
+}
+
+function isPlainEnter(event: ReactKeyboardEvent<HTMLInputElement>) {
+  if (event.key !== "Enter") return false;
+  // IME composition (and the legacy keyCode 229 signal) confirms text; it must not submit.
+  if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return false;
+  if (event.repeat || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return false;
+  return true;
 }
 
 export default function App() {
@@ -214,6 +222,13 @@ export default function App() {
     }
   };
 
+  const onComposerKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (!isPlainEnter(event)) return;
+    if (!connected || !input.trim()) return;
+    event.preventDefault();
+    void send();
+  };
+
   useEffect(() => {
     if (!connected) return;
     loadHistory();
@@ -345,6 +360,7 @@ export default function App() {
           <input
             value={input}
             onChange={(e) => setInput(e.target.value)}
+            onKeyDown={onComposerKeyDown}
             placeholder="Type a message..."
           />
           <button onClick={send} disabled={!connected}>
