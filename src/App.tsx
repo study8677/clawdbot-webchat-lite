@@ -14,6 +14,12 @@ type SessionItem = {
   label?: string;
 };
 
+function isSessionItem(item: unknown): item is SessionItem {
+  return typeof item === "object" && item !== null
+    && "key" in item && typeof item.key === "string"
+    && (!("label" in item) || typeof item.label === "string");
+}
+
 type Preset = {
   id: string;
   name: string;
@@ -82,6 +88,7 @@ export default function App() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [lastError, setLastError] = useState<string>("");
+  const [sessionRefreshFailed, setSessionRefreshFailed] = useState(false);
   const [log, setLog] = useState<string[]>([]);
 
   useEffect(() => {
@@ -141,10 +148,14 @@ export default function App() {
   const loadSessions = async () => {
     try {
       const res = await client.request("sessions.list", { limit: 50 });
-      const items = (res.result as { sessions?: Array<{ key: string; label?: string }> })?.sessions ?? [];
+      const items = (res.result as { sessions?: unknown })?.sessions;
+      if (res.ok === false || res.error != null || !Array.isArray(items) || !items.every(isSessionItem)) {
+        throw new Error("Unsuccessful or invalid sessions.list response");
+      }
       setSessions(items.map((s) => ({ key: s.key, label: s.label })));
+      setSessionRefreshFailed(false);
     } catch (err) {
-      setLastError(`Sessions error: ${String(err)}`);
+      setSessionRefreshFailed(true);
       setLog((prev) => [`sessions error: ${String(err)}`, ...prev].slice(0, 50));
     }
   };
@@ -293,6 +304,11 @@ export default function App() {
 
       <section className="panel">
         <h2>Sessions</h2>
+        {sessionRefreshFailed && (
+          <p className="error" role="alert">
+            Could not refresh sessions. Click Load Sessions to try again.
+          </p>
+        )}
         <div className="row">
           <label>Search</label>
           <input
