@@ -77,6 +77,7 @@ export default function App() {
   const [sessionKey, setSessionKey] = useState("main");
   const [sessions, setSessions] = useState<SessionItem[]>([]);
   const [pinned, setPinned] = useState<string[]>(() => loadPins());
+  const [pinSaveFailed, setPinSaveFailed] = useState(false);
   const [sessionFilter, setSessionFilter] = useState("");
   const [connected, setConnected] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -196,7 +197,12 @@ export default function App() {
       ? pinned.filter((k) => k !== key)
       : [key, ...pinned];
     setPinned(next);
-    savePins(next);
+    try {
+      savePins(next);
+      setPinSaveFailed(false);
+    } catch {
+      setPinSaveFailed(true);
+    }
   };
 
   const send = async () => {
@@ -301,6 +307,11 @@ export default function App() {
             placeholder="Search by key/label"
           />
         </div>
+        {pinSaveFailed && (
+          <p className="error" role="status">
+            Could not save session pins. Your changes may be lost when you refresh the page.
+          </p>
+        )}
         <div className="sessions">
           {sessions.length === 0 ? (
             <div className="muted">No sessions loaded</div>
