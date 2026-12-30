@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import "./App.css";
-import { WsRpcClient, RpcNotification } from "./api/wsClient";
+import { WsRpcClient, type RpcNotification } from "./api/wsClient";
 
 type Message = {
   id?: string;
