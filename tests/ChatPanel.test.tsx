@@ -121,4 +121,35 @@ describe('ChatPanel jump-to-latest', () => {
     rerender(<ChatPanel chat={makeChat({ session: 'session-b', messages: [] })} />)
     expect(screen.queryByRole('button', { name: 'Jump to latest' })).not.toBeInTheDocument()
   })
+
+  it('shows Jump to latest on a 500->500 capped append and ignores same-message stream updates', () => {
+    const initial = Array.from({ length: 500 }, (_, i) => ({
+      key: `msg-${i + 1}`,
+      role: i % 2 === 0 ? 'user' : 'assistant',
+      text: `Message ${i + 1}`,
+    })) as Chat['messages']
+
+    const { rerender } = render(<ChatPanel chat={makeChat({ messages: initial })} />)
+    const log = screen.getByRole('log', { name: 'Messages' })
+    setScrollMetrics(log, { scrollHeight: 5000, clientHeight: 400, scrollTop: 300 })
+    fireEvent.scroll(log)
+
+    // Same-message streaming update preserves newest key -> button stays hidden
+    const streamed = initial.map((m, i) =>
+      i === initial.length - 1 ? { ...m, text: `${m.text} (streaming...)` } : m,
+    )
+    rerender(<ChatPanel chat={makeChat({ messages: streamed })} />)
+    expect(log.scrollTop).toBe(300)
+    expect(screen.queryByRole('button', { name: 'Jump to latest' })).not.toBeInTheDocument()
+
+    // Appending at the 500-message cap drops msg-1 and keeps length at 500, but changes last key
+    const cappedAppend = [
+      ...streamed.slice(1),
+      { key: 'msg-501', role: 'assistant', text: 'Message 501' },
+    ] as Chat['messages']
+    expect(cappedAppend).toHaveLength(500)
+    rerender(<ChatPanel chat={makeChat({ messages: cappedAppend })} />)
+    expect(log.scrollTop).toBe(300)
+    expect(screen.getByRole('button', { name: 'Jump to latest' })).toBeInTheDocument()
+  })
 })

@@ -7,17 +7,22 @@ const BOTTOM_THRESHOLD = 64
 export function ChatPanel({ chat }: { chat: Chat }) {
   const composing = useRef(false)
   const transcript = useRef<HTMLDivElement>(null)
+  const lastKey = chat.messages.at(-1)?.key ?? null
   const [isFollowing, setIsFollowing] = useState(true)
-  const [seen, setSeen] = useState({ session: chat.session, count: chat.messages.length })
+  const [seen, setSeen] = useState<{ session: string; lastKey: string | null }>({
+    session: chat.session,
+    lastKey,
+  })
 
   if (seen.session !== chat.session) {
-    setSeen({ session: chat.session, count: chat.messages.length })
+    setSeen({ session: chat.session, lastKey })
     if (!isFollowing) setIsFollowing(true)
-  } else if (isFollowing && seen.count !== chat.messages.length) {
-    setSeen({ session: chat.session, count: chat.messages.length })
+  } else if (isFollowing && seen.lastKey !== lastKey) {
+    setSeen({ session: chat.session, lastKey })
   }
 
-  const hasNew = !isFollowing && seen.session === chat.session && chat.messages.length > seen.count
+  const hasNew =
+    !isFollowing && seen.session === chat.session && lastKey !== null && lastKey !== seen.lastKey
 
   useEffect(() => {
     const list = transcript.current
@@ -27,7 +32,7 @@ export function ChatPanel({ chat }: { chat: Chat }) {
   const jumpToLatest = () => {
     const list = transcript.current
     setIsFollowing(true)
-    setSeen({ session: chat.session, count: chat.messages.length })
+    setSeen({ session: chat.session, lastKey })
     if (list) list.scrollTop = list.scrollHeight
   }
 
@@ -41,7 +46,7 @@ export function ChatPanel({ chat }: { chat: Chat }) {
         onScroll={({ currentTarget: list }) => {
           const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < BOTTOM_THRESHOLD
           setIsFollowing(atBottom)
-          if (atBottom) setSeen({ session: chat.session, count: chat.messages.length })
+          if (atBottom) setSeen({ session: chat.session, lastKey })
         }}>
         {!chat.messages.length && <p>{chat.connected ? 'No messages yet.' : 'Connect to load this conversation.'}</p>}
         {chat.messages.map(message => <article className={'msg ' + message.role} key={message.key}>
