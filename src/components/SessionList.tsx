@@ -38,7 +38,9 @@ export function SessionList({ chat }: { chat: Chat }) {
       onChange={event => setQuery(event.target.value)} />
     {!saved && <small role="alert">Pins could not be saved.</small>}
     <div className="sessions">
-      {sessions.length === 0 && <small>No matching sessions</small>}
+      {sessions.length === 0 && (
+        <small>{chat.sessions.length === 0 ? 'No sessions loaded' : 'No matching sessions'}</small>
+      )}
       {sessions.map(s => <div className="row" key={s.key}>
         <button type="button" className="session" aria-current={chat.session === s.key}
           onClick={() => { setKey(s.key); chat.select(s.key) }}>

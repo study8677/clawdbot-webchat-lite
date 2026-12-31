@@ -163,6 +163,20 @@ it('releases pending RPC slots and timeouts when refreshes supersede one another
   expect(screen.queryByRole('alert')).toBeNull()
 })
 
+it('distinguishes an empty session list from a search without matches', async () => {
+  render(<App />)
+  expect(screen.getByText('No sessions loaded')).toBeInTheDocument()
+  const ws = await connect()
+  await act(async () => ws.reply('sessions.list', { sessions }))
+
+  fill('Search', 'missing')
+  expect(screen.getByText('No matching sessions')).toBeInTheDocument()
+  expect(screen.queryByText('No sessions loaded')).toBeNull()
+  fill('Search', '  MAIN ')
+  expect(button('main')).toBeEnabled()
+  expect(screen.queryByText('No matching sessions')).toBeNull()
+})
+
 it('persists trimmed, case-insensitive search results as pinned sessions across remount', async () => {
   const view = render(<App />)
   const ws = await connect()

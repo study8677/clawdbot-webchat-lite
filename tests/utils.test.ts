@@ -149,6 +149,13 @@ it('validates session rows, deduplicates keys, trims search and sorts pins stabl
   expect(visibleSessions(sessions, new Set(['dev C']), ' DeV ').map(s => s.key)).toEqual(['dev C', 'A', 'dev B'])
 })
 
+it('keeps internal search spaces and restores all sessions in pinned order for a blank query', () => {
+  const sessions = [{ key: 'main' }, { key: 'a', label: 'Weekly Notes' }, { key: 'b', label: 'Weekly  Notes' }]
+  const pins = new Set(['b'])
+  expect(visibleSessions(sessions, pins, ' Weekly NOTES ')).toEqual([sessions[1]])
+  expect(visibleSessions(sessions, pins, '  \t ')).toEqual([sessions[2], sessions[0], sessions[1]])
+})
+
 it('normalizes content and role, ignores invalids, respects distinct role IDs', () => {
   expect(normalizeRole('system user')).toBe('system')
   expect(normalizeRole('tool')).toBe('tool')
