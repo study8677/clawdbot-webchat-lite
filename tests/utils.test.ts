@@ -129,6 +129,11 @@ it('scans long hyphenated strings promptly while masking hyphenated JWTs', () =>
   expect(redactText('jwt: abcd-efg.hi-j.kl-m')).toBe('jwt: [REDACTED]')
 })
 
+it('preserves separators before consecutive redacted values', () => {
+  expect(redactText('eyJabc.de.fg,abcdefgh.ij.kl\n(eyJxyz.mn.op)'))
+    .toBe('[REDACTED],[REDACTED]\n([REDACTED])')
+})
+
 it('scans repeated URL prefixes once and strips credentials, queries and fragments', () => {
   const prefixes = 'http://a'.repeat(1024)
   expect(redactText(prefixes)).toBe(prefixes)

@@ -313,6 +313,18 @@ it('does not revive a finished run or reuse a confirmed prompt for an unrelated 
   expect(screen.getAllByText('yes')).toHaveLength(2)
 })
 
+it('keeps long plain text in one node between links, preserving spacing and punctuation', () => {
+  const plain = 'one two\tthree\n'.repeat(400)
+  const { container, rerender } = render(<MessageText text={plain} />)
+  const body = container.firstElementChild!
+  expect(body.childNodes).toHaveLength(1)
+  const text = 'https://example.test,\n' + plain + 'inline:https://example.test\t mailto:a@b.test!'
+  rerender(<MessageText text={text} />)
+  expect(body.textContent).toBe(text)
+  expect([...body.querySelectorAll('a')].map(a => a.textContent)).toEqual(['https://example.test', 'mailto:a@b.test'])
+  expect(body.childNodes).toHaveLength(4)
+})
+
 it('renders maximum-length punctuation runs promptly and preserves trailing punctuation outside links', () => {
   const plain = '.'.repeat(65535) + 'a'
   const link = 'https://example.test/' + '.'.repeat(65514) + 'a'

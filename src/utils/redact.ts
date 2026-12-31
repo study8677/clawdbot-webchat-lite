@@ -13,8 +13,8 @@ export function redactText(text: string, token = '') {
     .replace(/((?:authorization|(?:set-)?cookie)["']?[ \t]*[:=][ \t]*)[^\r\n]+/gi, '$1' + MASK)
     .replace(/\bDigest[ \t]+[^\r\n]+/gi, 'Digest ' + MASK)
     .replace(/\b(Bearer|Basic|Token|ApiKey)\s+(?![:=])(?:"[^"\r\n]*"?|'[^'\r\n]*'?|[^\s"',;]+)/gi, '$1 ' + MASK)
-    // Hyphens are part of a JWT, so never restart a scan after one.
-    .replace(/(?<![\w-])(?:eyJ[\w-]*|[\w-]{8,})\.[\w-]{2,}\.[\w-]{2,}/g, MASK)
+    // Capture the boundary instead of using lookbehind (unsupported in Safari 16.0).
+    .replace(/(^|[^\w-])(?:eyJ[\w-]*|[\w-]{8,})\.[\w-]{2,}\.[\w-]{2,}/g, '$1' + MASK)
     .replace(/(?:https?|wss?):\/\/[^\s"']+/gi, url => {
       const end = url.search(/[?#]/)
       const path = end < 0 ? url : url.slice(0, end) + MASK
