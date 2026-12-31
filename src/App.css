@@ -24,7 +24,29 @@ fieldset { border: 0; margin: 0; padding: 0; gap: .45rem; }
 .sessions { max-height: 30vh; overflow: auto; padding: .3rem; }
 .session { text-align: left; overflow-wrap: anywhere; }
 .chat { position: sticky; top: 1rem; height: clamp(500px, 83dvh, 950px); }
+.messages-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 .messages { flex: 1; overflow: auto; border-block: 1px solid var(--border); }
+.jump-latest {
+  position: absolute;
+  bottom: .75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: .35rem .85rem;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  background: var(--paper);
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .15);
+}
+.jump-latest:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .messages p { margin-top: 20%; text-align: center; }
 .msg {
   width: fit-content;
