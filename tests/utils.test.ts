@@ -261,6 +261,18 @@ it('closes an anonymous assistant stream when chat.error carries a system messag
   expect(next.map(item => item.text)).toEqual(['partial', 'Rate limited', 'new reply'])
 })
 
+it('finishes only the identified reply when a final message omits its run ID', () => {
+  const streams = ['a', 'b'].map(id => normalizeMessage({ id, runId: 'run-' + id, delta: id }, id, 'chat.delta')!)
+  const final = normalizeEvent({ id: 'a', text: 'complete' }, 'final', 'chat.final')
+  expect(applyEvent(streams, final).map(m => [m.text, m.streaming])).toEqual([
+    ['complete', false], ['b', true],
+  ])
+  const untagged = normalizeEvent({ text: 'last' }, 'untagged', 'chat.final')
+  expect(applyEvent(streams, untagged).map(m => [m.text, m.streaming])).toEqual([
+    ['a', true], ['last', false],
+  ])
+})
+
 it('closes every stream within a finished run and respects empty history boundaries', () => {
   const history = parseHistory({ messages: [
     { runId: 'r', id: 'a', delta: 'first' },

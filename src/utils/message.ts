@@ -80,7 +80,7 @@ export function finishStream(items: Message[], runId?: string) {
     : item)
 }
 
-export function appendMessage(items: Message[], next: Message): Message[] {
+export function appendMessage(items: Message[], next: Message, terminal = false): Message[] {
   let index = items.findLastIndex(item => sameMessage(item, next))
   if (index < 0 && next.role === 'user' && !next.optimistic) {
     index = items.findLastIndex(item => item.optimistic && item.text === next.text &&
@@ -101,13 +101,17 @@ export function appendMessage(items: Message[], next: Message): Message[] {
     runId: next.runId ?? previous?.runId,
     text: previous && next.delta ? (previous.text + next.text).slice(0, MAX_CHARS) : next.text,
   }
-  if (!previous) return [...items, updated].slice(-MAX_MESSAGES)
-  return items.map(item => item === previous ? updated : item)
+  // Resolve the final's target before replacing its open stream. Otherwise a
+  // second lookup can close the next unrelated reply as well.
+  const base = terminal && (updated.runId || !previous?.streaming)
+    ? finishStream(items, updated.runId) : items
+  if (!previous) return [...base, updated].slice(-MAX_MESSAGES)
+  return base.map((item, i) => i === index ? updated : item)
 }
 
 export function applyEvent(items: Message[], { message, terminal, runId }: ChatEvent) {
-  const updated = message ? appendMessage(items, message) : items
-  return terminal ? finishStream(updated, runId) : updated
+  if (message) return appendMessage(items, message, terminal)
+  return terminal ? finishStream(items, runId) : items
 }
 
 export function parseHistory(value: unknown, requestId = 0) {

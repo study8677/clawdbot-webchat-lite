@@ -147,6 +147,22 @@ it('loads once per selection, ignores late history/list responses and filters in
   expect(button('third')).toBeEnabled()
 })
 
+it('releases pending RPC slots and timeouts when refreshes supersede one another', async () => {
+  vi.useFakeTimers()
+  render(<App />)
+  const ws = await connect()
+  const initial = vi.getTimerCount()
+  await act(async () => {
+    click('Load Sessions')
+    click('Load History')
+    fill('Session key', 'other')
+    click('Open')
+  })
+  expect(ws.call('chat.history').params).toEqual({ sessionKey: 'other' })
+  expect(vi.getTimerCount()).toBe(initial)
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
 it('persists trimmed, case-insensitive search results as pinned sessions across remount', async () => {
   const view = render(<App />)
   const ws = await connect()
@@ -313,6 +329,42 @@ it('aborts the acknowledged run after chunks without run IDs', async () => {
   expect(screen.getAllByRole('article')).toHaveLength(3)
 })
 
+it('separates new replies from aborted chunks even before the abort RPC returns', async () => {
+  render(<App />)
+  const ws = await connect()
+  const chunk = (delta: string) => ws.receive({ method: 'chat.delta', params: { sessionKey: 'main', delta } })
+  fill('Message', 'first')
+  enter()
+  await act(async () => ws.reply('chat.send', { runId: 'first' }))
+  act(() => chunk('partial'))
+  click('Abort')
+  fill('Message', 'second')
+  enter()
+  await act(async () => ws.reply('chat.send', { runId: 'second' }))
+  act(() => chunk('new'))
+  await act(async () => ws.reply('chat.abort', {}))
+  act(() => chunk(' reply'))
+  expect(screen.getAllByRole('article').map(a => a.textContent)).toEqual([
+    'userfirst', 'assistantpartial', 'usersecond', 'assistantnew reply',
+  ])
+  click('Abort')
+  expect(ws.call('chat.abort').params?.runId).toBe('second')
+})
+
+it('ignores an old abort error after leaving and returning to the same session', async () => {
+  render(<App />)
+  const ws = await connect()
+  fill('Message', 'draft')
+  enter()
+  click('Abort')
+  for (const key of ['other', 'main']) {
+    fill('Session key', key)
+    click('Open')
+  }
+  await act(async () => ws.fail('chat.abort', 'obsolete'))
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
 it('keeps Abort through untagged chunks, nested run IDs and unrelated terminal frames', async () => {
   render(<App />)
   const ws = await connect()
@@ -331,6 +383,19 @@ it('keeps Abort through untagged chunks, nested run IDs and unrelated terminal f
   expect(ws.call('chat.abort').params).toEqual({ sessionKey: 'main', runId: 'nested' })
   await act(async () => ws.reply('chat.abort', {}))
   expect(screen.queryByRole('button', { name: 'Abort' })).toBeNull()
+})
+
+it('keeps Abort on the remaining stream when another reply finishes by message ID', async () => {
+  render(<App />)
+  const ws = await connect()
+  act(() => {
+    for (const id of ['one', 'two']) ws.receive({
+      method: 'chat.delta', params: { sessionKey: 'main', runId: 'run-' + id, id, delta: id },
+    })
+    ws.receive({ method: 'chat.final', params: { sessionKey: 'main', id: 'one', text: 'done' } })
+  })
+  click('Abort')
+  expect(ws.call('chat.abort').params).toEqual({ sessionKey: 'main', runId: 'run-two' })
 })
 
 it.each(['final', 'aborted', 'error'])('separates anonymous turns after an empty %s event', async state => {
@@ -361,6 +426,20 @@ it('does not revive a finished run or reuse a confirmed prompt for an unrelated 
   expect(screen.queryByRole('button', { name: 'Abort' })).toBeNull()
   act(() => ws.receive({ method: 'chat', params: { sessionKey: 'main', role: 'user', text: 'yes' } }))
   expect(screen.getAllByText('yes')).toHaveLength(2)
+})
+
+it('remembers a completed run across unrelated terminal events before acknowledgement', async () => {
+  render(<App />)
+  const ws = await connect()
+  fill('Message', 'test')
+  enter()
+  await act(async () => {
+    for (const runId of ['mine', 'other']) {
+      ws.receive({ method: 'chat.final', params: { sessionKey: 'main', runId } })
+    }
+    ws.reply('chat.send', { runId: 'mine' })
+  })
+  expect(screen.queryByRole('button', { name: 'Abort' })).toBeNull()
 })
 
 it('keeps long plain text in one node between links, preserving spacing and punctuation', () => {
@@ -450,6 +529,22 @@ it('reconnects and reloads while keeping a failed draft and ignoring a late clos
   expect(field('Message')).toHaveValue('draft')
   click('Disconnect')
   expect(field('Message')).toHaveValue('')
+})
+
+it('does not append fresh anonymous replies to a stream interrupted by reconnect', async () => {
+  vi.useFakeTimers()
+  render(<App />)
+  const ws = await connect()
+  const chunk = (delta: string) => FakeSocket.last.receive({ method: 'chat.delta', params: { sessionKey: 'main', delta } })
+  act(() => chunk('interrupted'))
+  await act(async () => ws.close())
+  await act(async () => {
+    vi.advanceTimersByTime(1100)
+    FakeSocket.last.open()
+    FakeSocket.last.reply('chat.history', { messages: [] })
+  })
+  act(() => chunk('new'))
+  expect(screen.getAllByRole('article').map(a => a.textContent)).toEqual(['assistantinterrupted', 'assistantnew'])
 })
 
 it('recovers from a render failure without displaying exception details', () => {

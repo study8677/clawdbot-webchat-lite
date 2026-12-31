@@ -8,6 +8,19 @@ import { parseSessions } from '../utils/session'
 import type { Session } from '../utils/session'
 import { generateId, isRecord, nonempty } from '../utils/values'
 
+type Requests = Partial<Record<'history' | 'sessions' | 'stop', AbortController>>
+
+function replaceRequest(requests: Requests, kind: keyof Requests) {
+  requests[kind]?.abort()
+  const controller = new AbortController()
+  requests[kind] = controller
+  return controller.signal
+}
+
+function cancelRequests(requests: Requests) {
+  for (const controller of Object.values(requests)) controller.abort()
+}
+
 export function useChat() {
   const [client] = useState(() => new WsRpcClient({ heartbeatMs: 30000 }))
   const [status, setStatus] = useState<ConnectionState>('close')
@@ -22,37 +35,40 @@ export function useChat() {
   const [retryId, setRetryId] = useState('')
   const [runId, setRunId] = useState('')
   const active = useRef(session)
-  const sequence = useRef({ history: 0, sessions: 0 })
-  const outgoing = useRef<{ controller: AbortController; id: string; finishedRun?: string } | null>(null)
+  const historyId = useRef(0)
+  const requests = useRef<Requests>({})
+  const outgoing = useRef<{ controller: AbortController; id: string; finishedRuns: Set<string> } | null>(null)
   const token = useRef('')
 
   async function loadSessions() {
-    const seq = ++sequence.current.sessions
+    const signal = replaceRequest(requests.current, 'sessions')
     try {
-      const { result } = await client.request('sessions.list', { limit: 50 })
-      if (seq === sequence.current.sessions) setSessions(parseSessions(result))
+      const { result } = await client.request('sessions.list', { limit: 50 }, undefined, signal)
+      if (!signal.aborted) setSessions(parseSessions(result))
     } catch (err) {
-      if (seq === sequence.current.sessions) setError('Sessions error: ' + String(err))
+      if (!signal.aborted) setError('Sessions error: ' + String(err))
     }
   }
 
   async function loadHistory() {
-    const seq = ++sequence.current.history
+    const signal = replaceRequest(requests.current, 'history')
     try {
-      const { result } = await client.request('chat.history', { sessionKey: active.current })
-      if (seq !== sequence.current.history) return
-      const history = parseHistory(result, seq)
+      const { result } = await client.request('chat.history', { sessionKey: active.current }, undefined, signal)
+      if (signal.aborted) return
+      const history = parseHistory(result, ++historyId.current)
       setMessages(prev => mergeHistory(history, prev, messages))
     } catch (err) {
-      if (seq === sequence.current.history) setError('History error: ' + String(err))
+      if (!signal.aborted) setError('History error: ' + String(err))
     }
   }
 
   function select(key: string) {
     if (!key || key === active.current) return
     active.current = key
-    ++sequence.current.history
+    requests.current.history?.abort()
+    requests.current.stop?.abort()
     outgoing.current?.controller.abort()
+    outgoing.current = null
     setSession(key)
     setMessages([])
     setError('')
@@ -74,7 +90,7 @@ export function useChat() {
     setMessages(prev => applyEvent(prev, event))
     if (params.state === 'error' || method === 'chat.error') setError('The Gateway could not finish the reply.')
     if (event.terminal) {
-      if (outgoing.current) outgoing.current.finishedRun = event.runId ?? ''
+      outgoing.current?.finishedRuns.add(event.runId ?? '')
       setRunId(current => !event.runId || current === event.runId ? '' : current)
     } else if (event.streaming && event.runId) {
       setRunId(event.runId)
@@ -89,12 +105,15 @@ export function useChat() {
       void loadHistory()
       return
     }
-    ++sequence.current.history
-    ++sequence.current.sessions
+    cancelRequests(requests.current)
     setRunId('')
+    if (state === 'reconnecting') {
+      setMessages(prev => prev.map(item => item.streaming ? { ...item, streaming: false } : item))
+    }
     if (state === 'close' || state === 'error') {
       token.current = ''
       outgoing.current?.controller.abort()
+      outgoing.current = null
       setSending(false)
       setRetryId('')
       setDraft('')
@@ -106,12 +125,11 @@ export function useChat() {
   })
 
   useEffect(() => {
-    const requests = sequence.current
+    const pending = requests.current
     client.onMessage(msg => onMessage(msg))
     client.onStatus(state => onStatus(state))
     return () => {
-      ++requests.history
-      ++requests.sessions
+      cancelRequests(pending)
       outgoing.current?.controller.abort()
       client.dispose()
     }
@@ -131,9 +149,11 @@ export function useChat() {
   async function send() {
     const text = draft.trim()
     if (!text || !client.isOpen() || outgoing.current) return
+    requests.current.stop?.abort()
     const controller = new AbortController()
     const id = retryId || generateId()
-    outgoing.current = { controller, id }
+    const finishedRuns = new Set<string>()
+    outgoing.current = { controller, id, finishedRuns }
     setSending(true)
     setError('')
     setMessages(prev => appendMessage(prev, {
@@ -149,33 +169,38 @@ export function useChat() {
         ? { ...item, optimistic: false, runId: item.runId ?? confirmedRun }
         : item))
       // Some gateways deliver the final event before acknowledging the send.
-      const finished = outgoing.current.finishedRun
-      if (confirmedRun && finished !== '' && finished !== confirmedRun) setRunId(confirmedRun)
+      if (confirmedRun && !finishedRuns.has('') && !finishedRuns.has(confirmedRun)) setRunId(confirmedRun)
     } catch (err) {
       if (controller.signal.aborted) return
       setMessages(prev => prev.filter(m => m.key !== id || !m.optimistic))
       setRetryId(id)
       setError('Send failed: ' + String(err))
     } finally {
-      outgoing.current = null
-      if (!controller.signal.aborted) setSending(false)
+      if (outgoing.current?.controller === controller) {
+        outgoing.current = null
+        setSending(false)
+      }
     }
   }
 
+  const abortRun = runId || messages.findLast(item => item.live && item.streaming && item.runId)?.runId
+
   async function abort() {
-    const key = active.current
+    const signal = replaceRequest(requests.current, 'stop')
     if (outgoing.current) {
       const { controller, id } = outgoing.current
       controller.abort()
+      outgoing.current = null
       setMessages(prev => prev.filter(m => m.key !== id || !m.optimistic))
       setSending(false)
     }
+    // End the local turn now. A delayed acknowledgement may arrive during a new reply.
+    setMessages(prev => finishStream(prev, abortRun))
     setRunId('')
     try {
-      await client.request('chat.abort', { sessionKey: key, runId: runId || undefined })
-      if (key === active.current) setMessages(prev => finishStream(prev, runId))
+      await client.request('chat.abort', { sessionKey: active.current, runId: abortRun }, undefined, signal)
     } catch (err) {
-      if (key === active.current && client.isOpen()) setError('Abort failed: ' + String(err))
+      if (!signal.aborted && client.isOpen()) setError('Abort failed: ' + String(err))
     }
   }
 
@@ -183,7 +208,7 @@ export function useChat() {
     status, connected: status === 'open', error, connect, disconnect: () => client.disconnect(),
     sessions, loadSessions, session, select, messages, loadHistory, draft, sending,
     edit: (text: string) => { setDraft(text); setRetryId('') },
-    send, retry: !!retryId, abort, canAbort: sending || !!runId,
+    send, retry: !!retryId, abort, canAbort: sending || !!abortRun,
     debug, setDebug, log, clearLog: () => setLog([]),
   }
 }
