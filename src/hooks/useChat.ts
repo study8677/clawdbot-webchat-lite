@@ -42,7 +42,7 @@ export function useChat() {
       const { result } = await client.request('chat.history', { sessionKey: active.current })
       if (seq !== sequence.current.history) return
       const history = parseHistory(result, seq)
-      setMessages(prev => mergeHistory(history, prev))
+      setMessages(prev => mergeHistory(history, prev, messages))
     } catch (err) {
       if (seq === sequence.current.history) setError('History error: ' + String(err))
     }
@@ -145,8 +145,8 @@ export function useChat() {
       setDraft('')
       setRetryId('')
       const confirmedRun = isRecord(result) ? nonempty(result.runId) : undefined
-      setMessages(prev => prev.map(item => item.key === id && item.optimistic
-        ? { ...item, optimistic: false, runId: confirmedRun }
+      setMessages(prev => prev.map(item => item.role === 'user' && item.clientId === id
+        ? { ...item, optimistic: false, runId: item.runId ?? confirmedRun }
         : item))
       // Some gateways deliver the final event before acknowledging the send.
       const finished = outgoing.current.finishedRun

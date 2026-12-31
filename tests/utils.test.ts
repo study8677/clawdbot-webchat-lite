@@ -202,6 +202,16 @@ it('keeps existing keys stable when a history page shifts during a stream', () =
   expect(new Set(after.map(m => m.key)).size).toBe(3)
 })
 
+it('reserves identified matches before falling back to text and keeps distinct runs separate', () => {
+  const live = [
+    { text: 'yes' }, { id: 'a', text: 'yes' }, { runId: 'new', text: 'done' },
+  ].map((message, i) => normalizeMessage(message, 'live-' + i, 'chat')!)
+  const history = parseHistory({ messages: [{ id: 'a', text: 'yes' }, { runId: 'old', text: 'done' }] })
+  expect(mergeHistory(history, live).map(m => m.key)).toEqual([
+    'live-1', 'history-0-1', 'live-0', 'live-2',
+  ])
+})
+
 it('falls through empty strings, blocks and deltas while preserving whitespace chunks', () => {
   for (const input of [
     { text: '', content: [{ text: 'hello' }] },
@@ -273,6 +283,15 @@ it('prefers authoritative edits except when a streaming reply extends a shorter 
   expect(merge('draft', { ...live, streaming: false })?.text).toBe('draft')
   expect(merge('edited')).toMatchObject({ text: 'edited', key: 'stable', live: false, streaming: false })
   expect(merge('replacement', { ...live, streaming: false })?.text).toBe('replacement')
+})
+
+it('keeps an open stream live across matching and then lagging snapshots', () => {
+  const live = normalizeMessage({ id: 'm', delta: 'current' }, 'stable', 'chat.delta')!
+  const page = parseHistory({ messages: [{ id: 'm', text: 'current' }] })
+  const after = mergeHistory(page, [live])
+  expect(mergeHistory([], after)[0]).toMatchObject({ key: 'stable', text: 'current', streaming: true })
+  const final = { ...live, text: 'cur', streaming: false }
+  expect(mergeHistory(page, [final], [live])[0]?.text).toBe('cur')
 })
 
 it('matches only the newest identical optimistic send and confirms it in history', () => {

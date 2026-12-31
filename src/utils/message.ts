@@ -47,7 +47,8 @@ export function normalizeEvent(value: Record<string, unknown>, key: string, meth
   if (text) event.message = {
     key, role: normalizeRole(body.role ?? value.role ?? 'assistant'),
     id: nonempty(body.id) ?? nonempty(value.id),
-    clientId: nonempty(body.clientId) ?? nonempty(value.clientId) ?? nonempty(value.idempotencyKey),
+    clientId: nonempty(body.clientId) ?? nonempty(value.clientId) ??
+      nonempty(body.idempotencyKey) ?? nonempty(value.idempotencyKey),
     text: text.slice(0, MAX_CHARS), runId, delta, streaming, live: !!method,
   }
   return event
@@ -90,6 +91,8 @@ export function appendMessage(items: Message[], next: Message): Message[] {
       (anonymous(item) || anonymous(next)))
   }
   const previous = items[index]
+  // A retry can follow a successful echo with a lost acknowledgement.
+  if (next.optimistic && previous && !previous.optimistic) return items
   const updated = {
     ...next, delta: false,
     key: previous?.key ?? next.key,
@@ -118,16 +121,24 @@ export function parseHistory(value: unknown, requestId = 0) {
 }
 
 // Match occurrences one-to-one. Two identical prompts can be intentional.
-export function mergeHistory(history: Message[], current: Message[]) {
+export function mergeHistory(history: Message[], current: Message[], atRequest = current) {
   const merged = history.slice()
+  const before = new Map(atRequest.map(item => [item.key, item]))
   const used = new Set<number>()
   const tail: Message[] = []
-  for (const item of current) {
-    // Reserve prior history occurrences before matching new optimistic sends.
-    let index = history.findIndex((h, i) => !used.has(i) && sameMessage(h, item))
-    if (index < 0) {
+  // Reserve all identified rows before matching any anonymous occurrences by text.
+  const matches = current.map(item => {
+    const index = history.findIndex((h, i) => !used.has(i) && sameMessage(h, item))
+    if (index >= 0) used.add(index)
+    return index
+  })
+  for (const [position, item] of current.entries()) {
+    const prior = before.get(item.key)
+    const newPrompt = !prior && item.live && item.role === 'user' && item.clientId
+    let index = matches[position]!
+    if (index < 0 && !newPrompt) {
       index = history.findIndex((h, i) => !used.has(i) && h.role === item.role &&
-        h.text === item.text && !(h.id && item.id) && !(h.clientId && item.clientId))
+        h.text === item.text && !(h.id && item.id) && !(h.clientId && item.clientId) && !(h.runId && item.runId))
     }
     const match = history[index]
     if (!match) {
@@ -135,14 +146,20 @@ export function mergeHistory(history: Message[], current: Message[]) {
       continue
     }
     used.add(index)
-    const newer = item.live && item.streaming && item.text.length > match.text.length &&
-      item.text.startsWith(match.text)
+    // An in-flight snapshot can predate the final event. Later refreshes can still apply edits.
+    const sameText = item.text === match.text
+    const newer = item.live && !sameText && (
+      (prior?.text !== item.text && !(item.streaming && match.text.startsWith(item.text))) ||
+      (item.streaming && item.text.startsWith(match.text))
+    )
     merged[index] = newer ? item : {
       ...match,
       key: item.key,
+      id: match.id ?? item.id,
       clientId: match.clientId ?? item.clientId,
       runId: match.runId ?? item.runId,
-      streaming: item.streaming && match.text === item.text || match.streaming,
+      live: item.live && item.streaming && sameText || match.live,
+      streaming: item.streaming && sameText || match.streaming,
     }
   }
   return [...merged, ...tail].slice(-MAX_MESSAGES)

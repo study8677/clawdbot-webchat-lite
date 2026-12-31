@@ -234,6 +234,56 @@ it('handles Shift+Enter, IME, whitespace, duplicate sends, failed drafts, retry 
   expect(screen.queryByRole('article')).toBeNull()
 })
 
+it('preserves a repeated prompt and a live final that arrive during an older history request', async () => {
+  render(<App />)
+  const ws = await connect()
+  fill('Message', 'again')
+  enter()
+  await act(async () => ws.reply('chat.send', { runId: 'current' }))
+  act(() => ws.receive({ method: 'chat.final', params: { sessionKey: 'main', id: 'answer', text: 'complete' } }))
+  await act(async () => ws.reply('chat.history', { messages: [
+    { role: 'user', text: 'again' }, { id: 'answer', text: 'comp' },
+  ] }))
+  expect(screen.getAllByText('again')).toHaveLength(2)
+  expect(screen.getByText('complete')).toBeVisible()
+  click('Load History')
+  await act(async () => ws.reply('chat.history', { messages: [
+    { role: 'user', text: 'again' }, { id: 'answer', text: 'edited' }, { role: 'user', text: 'again' },
+  ] }))
+  expect(screen.getAllByRole('article')).toHaveLength(3)
+  expect(screen.getByText('edited')).toBeVisible()
+})
+
+it('matches a nested idempotency key when the user echo follows acknowledgement', async () => {
+  render(<App />)
+  const ws = await connect()
+  fill('Message', 'hello')
+  enter()
+  const id = ws.call('chat.send').params?.clientId
+  await act(async () => ws.reply('chat.send', { runId: 'r' }))
+  act(() => ws.receive({ method: 'chat', params: {
+    sessionKey: 'main', message: { role: 'user', id: 'server', idempotencyKey: id, text: 'hello' },
+  } }))
+  expect(screen.getAllByRole('article')).toHaveLength(1)
+})
+
+it('does not roll back a confirmed echo when a retry fails', async () => {
+  render(<App />)
+  const ws = await connect()
+  fill('Message', 'hello')
+  enter()
+  const clientId = ws.call('chat.send').params?.clientId
+  await act(async () => {
+    ws.receive({ method: 'chat', params: { sessionKey: 'main', role: 'user', clientId, text: 'hello' } })
+    ws.fail('chat.send', 'busy')
+  })
+  expect(screen.getByRole('article')).toHaveTextContent('hello')
+  click('Retry')
+  await act(async () => ws.fail('chat.send', 'busy'))
+  expect(screen.getByRole('article')).toHaveTextContent('hello')
+  expect(field('Message')).toHaveValue('hello')
+})
+
 it('aborts pending sends, leaves the draft and reports abort or stream errors', async () => {
   render(<App />)
   const ws = await connect()
