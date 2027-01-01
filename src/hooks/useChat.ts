@@ -44,7 +44,9 @@ export function useChat() {
     const signal = replaceRequest(requests.current, 'sessions')
     try {
       const { result } = await client.request('sessions.list', { limit: 50 }, undefined, signal)
-      if (!signal.aborted) setSessions(parseSessions(result))
+      if (signal.aborted) return
+      setSessions(parseSessions(result))
+      setError(current => current.startsWith('Sessions error: ') ? '' : current)
     } catch (err) {
       if (!signal.aborted) setError('Sessions error: ' + String(err))
     }

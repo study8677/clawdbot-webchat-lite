@@ -10,6 +10,7 @@ export function parseSessions(value: unknown): Session[] {
     const key = nonempty(item.key)
     if (key) sessions.set(key, { key, label: nonempty(item.label) })
   }
+  if (value.sessions.length && !sessions.size) throw new Error('Invalid sessions response')
   return [...sessions.values()]
 }
 
