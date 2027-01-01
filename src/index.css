@@ -1,68 +1,53 @@
 :root {
-  font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
-  line-height: 1.5;
-  font-weight: 400;
-
+  font: 15px/1.5 system-ui, sans-serif;
   color-scheme: light dark;
-  color: rgba(255, 255, 255, 0.87);
-  background-color: #242424;
-
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  --paper: #fff;
+  --base: #f2f5f8;
+  --ink: #192d41;
+  --muted: #516377;
+  --border: #c4cfda;
+  --accent: #006854;
+  --inverse: #fff;
+  --tint: #dcf5ee;
+  --alert: #a51836;
+  color: var(--ink);
+  background: var(--base);
 }
 
-a {
-  font-weight: 500;
-  color: #646cff;
-  text-decoration: inherit;
-}
-a:hover {
-  color: #535bf2;
-}
-
-body {
-  margin: 0;
-  display: flex;
-  place-items: center;
-  min-width: 320px;
-  min-height: 100vh;
-}
-
-h1 {
-  font-size: 3.2em;
-  line-height: 1.1;
-}
-
-button {
-  border-radius: 8px;
-  border: 1px solid transparent;
-  padding: 0.6em 1.2em;
-  font-size: 1em;
-  font-weight: 500;
-  font-family: inherit;
-  background-color: #1a1a1a;
-  cursor: pointer;
-  transition: border-color 0.25s;
-}
-button:hover {
-  border-color: #646cff;
-}
-button:focus,
-button:focus-visible {
-  outline: 4px auto -webkit-focus-ring-color;
-}
-
-@media (prefers-color-scheme: light) {
+@media (prefers-color-scheme: dark) {
   :root {
-    color: #213547;
-    background-color: #ffffff;
-  }
-  a:hover {
-    color: #747bff;
-  }
-  button {
-    background-color: #f9f9f9;
+    --paper: #182536;
+    --base: #101927;
+    --ink: #eff6ff;
+    --muted: #b3c4d7;
+    --border: #4b6075;
+    --accent: #6ce4c7;
+    --inverse: #102420;
+    --tint: #16463f;
+    --alert: #ffaabb;
   }
 }
+
+* { box-sizing: border-box; }
+body, h1, h2, pre { margin: 0; }
+h1 { font-size: clamp(1.25rem, 4vw, 1.65rem); letter-spacing: -.03em; }
+h2 { font-size: 1.1rem; overflow-wrap: anywhere; }
+small, p { color: var(--muted); }
+small { display: block; font-size: .86rem; }
+a { color: var(--accent); }
+label { font-size: .9rem; font-weight: 600; }
+input, select, button, textarea {
+  min-width: 0;
+  padding: .55rem .7rem;
+  color: inherit;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: .55rem;
+  background: var(--paper);
+}
+input:not([type=checkbox]), select, textarea { width: 100%; }
+textarea { resize: vertical; }
+button { font-weight: 550; cursor: pointer; font-size: .92rem; }
+button:hover:enabled, button[aria-current=true] { background: var(--tint); color: var(--accent); border-color: var(--accent); }
+button:disabled, fieldset:disabled { opacity: .65; cursor: default; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
