@@ -147,6 +147,36 @@ it('loads once per selection, ignores late history/list responses and filters in
   expect(button('third')).toBeEnabled()
 })
 
+it('warns about reload and writes the full selection when retrying pin changes', async () => {
+  const key = 'clawdbot.webchat.pins'
+  const blocked = () => { throw new DOMException('QuotaExceededError') }
+  render(<App />)
+  const ws = await connect()
+  await act(async () => ws.reply('sessions.list', { sessions }))
+  click('third')
+  fill('Search', 'i')
+  const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(blocked)
+  click('Pin third')
+  expect(screen.getByRole('alert')).toHaveTextContent(/refresh/i)
+  expect(localStorage.getItem(key)).toBeNull()
+  expect(screen.getAllByRole('button', { name: /^Pin / })[0]).toBe(button('Pin third'))
+  click('Pin main')
+  expect(JSON.parse(localStorage.getItem(key)!)).toEqual(['third', 'main'])
+  expect(screen.queryByRole('alert')).toBeNull()
+
+  write.mockImplementationOnce(blocked)
+  click('Pin third')
+  expect(button('Pin third')).toHaveAttribute('aria-pressed', 'false')
+  expect(screen.getByRole('alert')).toHaveTextContent(/refresh/i)
+  expect(JSON.parse(localStorage.getItem(key)!)).toEqual(['third', 'main'])
+  click('Pin main')
+  expect(localStorage.getItem(key)).toBe('[]')
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(button('third')).toHaveAttribute('aria-current', 'true')
+  expect(field('Search')).toHaveValue('i')
+  expect(screen.queryByRole('button', { name: 'Pin second' })).toBeNull()
+})
+
 it('releases pending RPC slots and timeouts when refreshes supersede one another', async () => {
   vi.useFakeTimers()
   render(<App />)

@@ -36,7 +36,7 @@ export function SessionList({ chat }: { chat: Chat }) {
     <label htmlFor="search">Search</label>
     <input id="search" type="search" placeholder="Key or label" value={query}
       onChange={event => setQuery(event.target.value)} />
-    {!saved && <small role="alert">Pins could not be saved.</small>}
+    {!saved && <small role="alert">Pins could not be saved. Your changes may be lost on refresh.</small>}
     <div className="sessions">
       {sessions.length === 0 && <small>No matching sessions</small>}
       {sessions.map(s => <div className="row" key={s.key}>
